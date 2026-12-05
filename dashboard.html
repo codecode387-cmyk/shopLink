@@ -87,6 +87,7 @@ body.app .content{padding-bottom:6rem}
   <button data-v="ads">Advertise</button>
   <button data-v="notices">Notifications <span class="badge" id="nb" hidden></span></button>
   <span class="sp"></span>
+  <a class="nv" href="#" id="guideBtn" hidden>How to start</a>
   <a class="nv" href="#" id="out">Log out</a>
 </aside>
 <div class="main">
@@ -183,8 +184,14 @@ body.app .content{padding-bottom:6rem}
     </section>
 
     <section class="view" id="v-settings">
+      <form class="card" id="acct" novalidate>
+        <h2>Your login email</h2><p class="sub">This is the email you log in with. If you change it, we send a confirmation link to the new address. Use the new email to log in after you confirm.</p>
+        <label class="f">Email address<input id="acct_email" type="email" autocomplete="email" inputmode="email" autocapitalize="none"></label>
+        <p class="msg" id="acctMsg" role="alert"></p>
+        <button class="btn p" type="submit">Change email</button>
+      </form>
       <form class="card" id="biz" novalidate>
-        <h2>Store settings</h2><p class="sub">This is what shoppers see at the top of your store.</p>
+        <h2>Store settings</h2><p class="sub">This is what shoppers see at the top of your store. You can change your WhatsApp number for orders here any time.</p>
         <div class="logo-row"><span id="logoBox"></span><label class="f" style="margin:0;flex:1">Store logo<input id="logo" type="file" accept="image/*"></label></div>
         <label class="f">Store name<input id="store_name" maxlength="50"></label>
         <label class="f">What do you sell?<textarea id="description" rows="3" maxlength="300" placeholder="Handmade bags, delivered across Lagos"></textarea></label>
@@ -648,12 +655,32 @@ body.app .content{padding-bottom:6rem}
     window.open("https://wa.me/" + ADS_WHATSAPP + "?text=" + encodeURIComponent(msg), "_blank", "noopener");
   });
 
+  /* change login email (Supabase emails a confirmation link to the new address) */
+  $("acct").addEventListener("submit", function (e) {
+    e.preventDefault(); say("acctMsg", "");
+    var em = $("acct_email").value.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return say("acctMsg", "Enter a valid email address.");
+    if (em === (user.email || "").toLowerCase()) return say("acctMsg", "That is already your email.");
+    sb.auth.updateUser({ email: em }, { emailRedirectTo: STORE_DOMAIN + "/dashboard.html" }).then(function (r) {
+      if (r.error) return say("acctMsg", /already|registered/i.test(r.error.message || "") ? "That email is already used by another account." : "Could not change the email. Try again.");
+      say("acctMsg", "Check " + em + " for a confirmation link. Your email changes after you open it. Until then keep using your old email.", true);
+    });
+  });
+
   $("out").onclick = function (e) { e.preventDefault(); sb.auth.signOut().then(function () { location.href = "login.html"; }); };
 
   /* start */
   sb.auth.getSession().then(function (r) {
     if (!r.data.session) { location.href = "login.html"; return; }
     user = r.data.session.user;
+    $("acct_email").value = user.email || "";
+    if (window.SLGuide) {
+      var gi = SLGuide.info(user);
+      $("guideBtn").hidden = !gi.active;                       /* the guide link only exists during the first 3 days */
+      $("guideBtn").onclick = function (e) { e.preventDefault(); SLGuide.open(user); };
+      SLGuide.auto(user);                                      /* pops up for new members only */
+    }
+    if (window.SLSupport) SLSupport.init({ client: sb });
     sb.from("vendors").select("*").eq("owner_id", user.id).maybeSingle().then(function (q) {
       if (!q.data) { $("status").className = "banner bad"; $("status").textContent = "We could not find your store. Contact us on WhatsApp."; return; }
       vendor = q.data;
@@ -664,6 +691,8 @@ body.app .content{padding-bottom:6rem}
   });
 })();
 </script>
+<script src="guide.js"></script>
+<script src="support-chat.js"></script>
 <script src="analytics.js"></script>
 <script src="menu.js"></script>
 </body>

@@ -38,6 +38,20 @@
 .diag h2{color:#a02020}
 .diag li{margin:.25rem 0;overflow-wrap:anywhere;font-size:.92rem}
 .trk-row{display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap}
+/* visitors chart with numbers on every day */
+.vwrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:1rem;padding-bottom:.4rem}
+.vchart{display:flex;gap:4px;min-width:1000px;border-bottom:1px solid #e5e9ee}
+.vcol{flex:1;min-width:30px;display:flex;flex-direction:column;align-items:center}
+.vn{display:flex;flex-direction:column;align-items:center;gap:1px;height:34px;font-size:.72rem;font-weight:800;line-height:1.2}
+.vn .s{color:#1b7a4b}.vn .t{color:#c27d00}
+.vbars{height:180px;display:flex;align-items:flex-end;justify-content:center;gap:2px;width:100%}
+.vbars i{display:block;width:10px;border-radius:3px 3px 0 0}
+.vbars .a{background:#1b7a4b}.vbars .b{background:#f5a623}
+.vd{font-size:.72rem;color:#64748b;padding:.35rem 0}
+.vcol.today .vd{color:#14231b;font-weight:800}
+.vlegend{display:flex;gap:1.2rem;margin-top:.6rem;font-size:.85rem;color:#64748b}
+.vlegend span:before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:.4rem;vertical-align:-1px}
+.vlegend .l1:before{background:#1b7a4b}.vlegend .l2:before{background:#f5a623}
 </style>
 </head>
 <body class="app">
@@ -69,10 +83,10 @@
       <div class="grid four" id="k1"></div>
       <div class="grid four" id="k2"></div>
       <div class="card">
-        <h2>Visitors, last 30 days</h2><p class="sub">Store visits are shoppers opening a vendor store. Site visits are people opening your public pages.</p>
-        <div class="bars2" id="bars" aria-label="Visitors per day"></div>
-        <div class="axis"><span>30 days ago</span><span>Today</span></div>
-        <div class="legend"><span>Store visits</span><span>Site visits</span></div>
+        <h2>Visitors, last 30 days</h2><p class="sub">Store visits are shoppers opening a vendor store. Site visits are people opening your public pages. The numbers above each day are the real counts.</p>
+        <div class="grid four" id="vsum" style="margin-top:.8rem"></div>
+        <div class="vwrap"><div class="vchart" id="bars" aria-label="Visitors per day"></div></div>
+        <div class="vlegend"><span class="l1">Store visits</span><span class="l2">Site visits</span></div>
       </div>
       <div class="card">
         <div class="trk-row">
@@ -235,14 +249,31 @@
   function loadVisits() {
     return call("admin_visits").then(function (r) {
       if (r.error) {
-        $("bars").innerHTML = "";
+        $("bars").innerHTML = ""; $("vsum").innerHTML = "";
         $("trkText").textContent = "The visit report could not be read. See the red box at the top for the exact error.";
         return;
       }
       var rows = r.data || [], max = Math.max.apply(null, rows.map(function (x) { return Math.max(Number(x.store_visits), Number(x.site_visits)); }).concat(1));
-      $("bars").innerHTML = rows.map(function (x) {
-        return '<div title="' + x.day + " · store " + x.store_visits + " · site " + x.site_visits + '"><i class="a" style="height:' + Number(x.store_visits) / max * 100 + '%"></i><i class="b" style="height:' + Number(x.site_visits) / max * 100 + '%"></i></div>';
+
+      /* chart: real numbers above every day */
+      var BH = 180, sumS = 0, sumT = 0, peak = { v: -1, day: "" };
+      rows.forEach(function (x) {
+        var s = Number(x.store_visits), t = Number(x.site_visits);
+        sumS += s; sumT += t;
+        if (s + t > peak.v) peak = { v: s + t, day: x.day };
+      });
+      $("bars").innerHTML = rows.map(function (x, i) {
+        var s = Number(x.store_visits), t = Number(x.site_visits);
+        var hs = s ? Math.max(3, Math.round(s / max * BH)) : 0, ht = t ? Math.max(3, Math.round(t / max * BH)) : 0;
+        var d = new Date(x.day), lbl = (d.getDate() === 1 || i === 0) ? d.toLocaleDateString("en-NG", { day: "numeric", month: "short" }) : d.getDate();
+        return '<div class="vcol' + (i === rows.length - 1 ? " today" : "") + '" title="' + day(x.day) + " · store " + s + " · site " + t + '">' +
+          '<div class="vn"><span class="s">' + s + '</span><span class="t">' + t + "</span></div>" +
+          '<div class="vbars"><i class="a" style="height:' + hs + 'px"></i><i class="b" style="height:' + ht + 'px"></i></div>' +
+          '<div class="vd">' + lbl + "</div></div>";
       }).join("");
+      var n = rows.length || 1;
+      $("vsum").innerHTML = kpi("Store visits, 30 days", num(sumS)) + kpi("Site visits, 30 days", num(sumT)) +
+        kpi("Daily average", num(Math.round((sumS + sumT) / n))) + kpi("Busiest day", peak.v > 0 ? num(peak.v) + " · " + day(peak.day) : "–");
 
       // Tracking check: is anything actually being recorded?
       var tS = 0, tT = 0, lS = "", lT = "";

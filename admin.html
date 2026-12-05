@@ -52,6 +52,24 @@
 .vlegend{display:flex;gap:1.2rem;margin-top:.6rem;font-size:.85rem;color:#64748b}
 .vlegend span:before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:.4rem;vertical-align:-1px}
 .vlegend .l1:before{background:#1b7a4b}.vlegend .l2:before{background:#f5a623}
+/* support chats */
+.sup{display:grid;gap:1rem;grid-template-columns:1fr}
+@media(min-width:900px){.sup{grid-template-columns:320px 1fr}}
+.sup.open .sup-list{display:none}.sup:not(.open) .sup-thread{display:none}
+@media(min-width:900px){.sup.open .sup-list,.sup:not(.open) .sup-thread{display:block}}
+.sup-item{display:block;width:100%;text-align:left;padding:.7rem .8rem;border:1px solid #e5e9ee;border-radius:12px;background:#fff;margin-bottom:.5rem;cursor:pointer;font:inherit;color:inherit}
+.sup-item.on{border-color:#1b7a4b;background:#f3faf6}
+.sup-item b{display:flex;justify-content:space-between;gap:.5rem}
+.sup-item small{display:block;color:#64748b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sup-n{min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:#e5484d;color:#fff;font-size:.72rem;line-height:20px;text-align:center}
+.sup-msgs{display:flex;flex-direction:column;gap:.5rem;max-height:52vh;overflow-y:auto;padding:.7rem;background:#f4f6f5;border-radius:12px;margin:.7rem 0}
+.sup-m{max-width:85%;padding:.55rem .75rem;border-radius:12px;font-size:.92rem;white-space:pre-wrap;overflow-wrap:anywhere}
+.sup-m small{display:block;font-size:.7rem;font-weight:700;opacity:.65}
+.sup-m.user{align-self:flex-start;background:#fff;border:1px solid #e5e9ee}
+.sup-m.ai{align-self:flex-end;background:#e8eef9}
+.sup-m.admin{align-self:flex-end;background:#1b7a4b;color:#fff}
+.sup-form textarea{width:100%;min-height:80px;padding:.7rem;border:1.5px solid #e5e9ee;border-radius:12px;font:inherit;font-size:16px;margin-bottom:.5rem}
+.sup-act{display:flex;gap:.5rem;flex-wrap:wrap}
 </style>
 </head>
 <body class="app">
@@ -64,6 +82,7 @@
   <button data-v="upgrades">Upgrades <span class="badge" id="ub" hidden></span></button>
   <button data-v="badges">Badges &amp; Top</button>
   <button data-v="news">Announcements</button>
+  <button data-v="support">Support <span class="badge" id="sbdg" hidden></span></button>
   <span class="sp"></span>
   <a class="nv" href="mega.html" target="_blank" rel="noopener">View Mega Store</a>
   <a class="nv" href="dashboard.html">My dashboard</a>
@@ -156,6 +175,18 @@
       </div>
     </section>
 
+    <section class="view" id="v-support">
+      <div class="card">
+        <h2>Support chats</h2>
+        <p class="sub">Vendors chat with the AI assistant first. Chats marked "Needs you" asked for a person or the AI could not solve them. When you reply, the AI stops and you take over. Use "Hand back to AI" to let it continue.</p>
+        <p class="msg" id="supMsg" role="alert"></p>
+        <div class="sup" id="sup">
+          <div class="sup-list" id="supList"></div>
+          <div class="sup-thread" id="supThread"></div>
+        </div>
+      </div>
+    </section>
+
     <section class="view" id="v-news">
       <form class="card" id="nf" novalidate>
         <h2>Post an announcement</h2><p class="sub">Every vendor sees it in Notifications on their dashboard.</p>
@@ -196,7 +227,7 @@
 (function () {
   var sb = window.supabase.createClient("https://grrotfpoalxvkkrkgzpg.supabase.co", "sb_publishable_rHcD1gDpdwT5jT1CscnGGA_2rV8baSw");
   var $ = function (id) { return document.getElementById(id); }, users = [], managing = null;
-  var TITLES = { overview: "Overview", users: "Users", payments: "Payments", verify: "Verification", upgrades: "Upgrades", badges: "Badges & Top", news: "Announcements" };
+  var TITLES = { overview: "Overview", users: "Users", payments: "Payments", verify: "Verification", upgrades: "Upgrades", badges: "Badges & Top", news: "Announcements", support: "Support" };
   function esc(s) { var d = document.createElement("div"); d.textContent = s == null ? "" : s; return d.innerHTML; }
   function num(n) { return Number(n || 0).toLocaleString("en-NG"); }
   function day(d) { return new Date(d).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" }); }
@@ -559,6 +590,57 @@
     });
   });
 
+
+  /* ---------- support chats ---------- */
+  var supChats = [], supOpen = null, SUPST = { ai: ["AI", "wait"], needs_human: ["Needs you", "bad"], human: ["You", "ok"], resolved: ["Resolved", "ok"] };
+  function ago(d) {
+    var s = Math.max(1, Math.round((Date.now() - new Date(d)) / 1000));
+    return s < 60 ? "now" : s < 3600 ? Math.round(s / 60) + "m" : s < 86400 ? Math.round(s / 3600) + "h" : Math.round(s / 86400) + "d";
+  }
+  function loadSupport() {
+    return call("admin_support_chats").then(function (r) {
+      if (r.error) { $("supList").innerHTML = '<p class="sub">Could not load chats. Run support-setup.sql in Supabase.</p>'; return; }
+      supChats = r.data || [];
+      var n = supChats.filter(function (c) { return c.unread_admin || c.status === "needs_human"; }).length;
+      $("sbdg").textContent = n; $("sbdg").hidden = !n;
+      $("supList").innerHTML = supChats.map(function (c) {
+        var st = SUPST[c.status] || SUPST.ai;
+        return '<button class="sup-item' + (supOpen === c.owner_id ? " on" : "") + '" type="button" data-o="' + esc(c.owner_id) + '"><b><span>' + esc(c.store_name || c.email || "Vendor") + "</span>" + (c.unread_admin ? '<span class="sup-n">new</span>' : "") + "</b><small>" + esc(c.last_message || "") + '</small><small><span class="pill ' + st[1] + '">' + st[0] + "</span> " + ago(c.last_at) + "</small></button>";
+      }).join("") || '<p class="sub">No chats yet. When a vendor uses Help on their dashboard it appears here.</p>';
+      if (supOpen && !$("supThread").dataset.typing) openChat(supOpen, true);
+    });
+  }
+  function openChat(owner, quiet) {
+    supOpen = owner;
+    var c = supChats.filter(function (x) { return x.owner_id === owner; })[0] || {};
+    return call("admin_support_messages", { p_owner: owner }).then(function (r) {
+      var rows = r.data || [], old = $("supReply") ? $("supReply").value : "";
+      $("sup").classList.add("open");
+      $("supThread").innerHTML = '<button class="btn o sm" type="button" id="supBack">‹ All chats</button> <b style="margin-left:.4rem">' + esc(c.store_name || "Vendor") + '</b> <span class="sub">' + esc(c.email || "") + '</span><div class="sup-msgs" id="supMsgs">' +
+        rows.map(function (m) { return '<div class="sup-m ' + m.sender + '"><small>' + (m.sender === "user" ? "Vendor" : m.sender === "ai" ? "AI assistant" : "You") + " · " + ago(m.created_at) + "</small>" + esc(m.body) + "</div>"; }).join("") +
+        '</div><div class="sup-form"><textarea id="supReply" maxlength="2000" placeholder="Write your reply to the vendor"></textarea><div class="sup-act"><button class="btn p sm" type="button" id="supSend">Send reply</button><button class="btn o sm" type="button" id="supAi">Hand back to AI</button><button class="btn o sm" type="button" id="supDone">Mark resolved</button></div></div>';
+      $("supReply").value = old;
+      var box = $("supMsgs"); box.scrollTop = box.scrollHeight;
+      $("supReply").addEventListener("input", function () { $("supThread").dataset.typing = this.value ? "1" : ""; });
+      $("supBack").onclick = function () { supOpen = null; $("sup").classList.remove("open"); loadSupport(); };
+      $("supSend").onclick = function () {
+        var t = $("supReply").value.trim(); if (!t) return;
+        $("supSend").disabled = true;
+        sb.rpc("admin_support_reply", { p_owner: owner, p_body: t }).then(function (x) {
+          $("supSend").disabled = false;
+          if (x.error) return say("supMsg", "Could not send: " + x.error.message);
+          $("supReply").value = ""; $("supThread").dataset.typing = ""; say("supMsg", "");
+          loadSupport();
+        });
+      };
+      $("supAi").onclick = function () { setSup(owner, "ai"); };
+      $("supDone").onclick = function () { setSup(owner, "resolved"); };
+    });
+  }
+  function setSup(owner, st) { sb.rpc("admin_support_status", { p_owner: owner, p_status: st }).then(function (x) { if (x.error) return say("supMsg", "Could not update: " + x.error.message); loadSupport(); }); }
+  $("supList").addEventListener("click", function (e) { var b = e.target.closest("button[data-o]"); if (b) openChat(b.dataset.o).then(loadSupport); });
+  setInterval(function () { if (!document.hidden) loadSupport(); }, 15000);
+
   $("aRefresh").onclick = function () {
     $("trkText").textContent = "Checking…";
     loadStats(); loadVisits(); loadUsers();
@@ -570,7 +652,7 @@
       if (!go) return;   // not an admin, being sent to the dashboard
       $("stamp").textContent = new Date().toLocaleDateString("en-NG", { weekday: "long", day: "numeric", month: "long" });
       // Each part loads on its own, so one broken function no longer blocks the rest of the page
-      loadVisits(); loadUsers(); loadBadges(); loadTop(false); loadPayments(); loadVerify(); loadUpgrades(); loadNews();
+      loadVisits(); loadUsers(); loadBadges(); loadTop(false); loadPayments(); loadVerify(); loadUpgrades(); loadNews(); loadSupport();
     });
   });
 })();

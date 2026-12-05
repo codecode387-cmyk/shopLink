@@ -1,6 +1,6 @@
 /* ShopLink NG support chat for the vendor dashboard. SLSupport.init({ client: supabaseClient }) */
 (function () {
-  var sb, chat = null, msgs = [], timer, openNow = false, waiting = false, el = {};
+  var sb, chat = null, msgs = [], timer, openNow = false, waiting = false, el = {}, err = "";
   var G = "#1b7a4b";
   var CSS = '.slc,.slc *{box-sizing:border-box}.slc{font-family:"DM Sans",system-ui,sans-serif}' +
     '.slc-fab{position:fixed;right:1.1rem;bottom:calc(5.6rem + env(safe-area-inset-bottom,0px));z-index:60;display:inline-flex;align-items:center;gap:.5rem;height:52px;padding:0 1.1rem 0 .9rem;border:0;border-radius:999px;background:#14231b;color:#fff;font:700 .95rem "DM Sans",sans-serif;cursor:pointer;box-shadow:0 8px 22px rgba(0,0,0,.25);touch-action:manipulation}' +
@@ -49,6 +49,7 @@
       else h += '<div class="slc-b slc-a"><small>Assistant</small>' + esc(m.body) + "</div>";
     });
     if (waiting) h += '<div class="slc-typing"><i></i><i></i><i></i></div>';
+    if (err) h += '<div class="slc-b slc-s"><small>Chat problem</small>' + esc(err) + '</div>';
     if (chat && chat.status === "needs_human") h += '<div class="slc-note">Waiting for our team. They will reply here.</div>';
     el.slcList.innerHTML = h; el.slcList.scrollTop = el.slcList.scrollHeight;
     var st = chat ? chat.status : "ai";
@@ -57,6 +58,9 @@
   }
   function refresh() {
     return Promise.all([sb.from("support_chats").select("*").maybeSingle(), sb.from("support_messages").select("*").order("id", { ascending: true }).limit(200)]).then(function (r) {
+      var bad = r[0].error || r[1].error;
+      err = bad ? "Could not load the chat (" + (bad.message || bad.code || "unknown") + "). Please tell ShopLink NG support on WhatsApp." : "";
+      if (bad && window.console) console.error("support chat:", bad);
       chat = r[0].data || chat; msgs = r[1].data || msgs;
       if (openNow) { draw(); if (chat && chat.unread_user) sb.rpc("support_mark_read").then(function () {}); }
       else el.slcDot.hidden = !(chat && chat.unread_user);
@@ -64,7 +68,7 @@
   }
   function openPanel() {
     openNow = true; el.slcPanel.hidden = false; el.slcFab.hidden = true; el.slcDot.hidden = true;
-    sb.rpc("support_open").then(function () { return refresh(); }).then(function () { draw(); el.slcIn.focus(); });
+    sb.rpc("support_open").then(function (o) { if (o.error) { err = "Chat could not start (" + (o.error.message || "unknown") + "). Please tell ShopLink NG support on WhatsApp."; if (window.console) console.error("support_open:", o.error); draw(); return; } return refresh(); }).then(function () { draw(); el.slcIn.focus(); });
     clearInterval(timer); timer = setInterval(refresh, 5000);
   }
   function closePanel() { openNow = false; el.slcPanel.hidden = true; el.slcFab.hidden = false; clearInterval(timer); timer = setInterval(refresh, 30000); }
@@ -73,7 +77,7 @@
     el.slcIn.value = ""; el.slcSend.disabled = true;
     msgs.push({ sender: "user", body: t }); waiting = !chat || chat.status === "ai"; draw();
     sb.rpc("support_send", { p_body: t }).then(function (r) {
-      if (r.error) { waiting = false; el.slcSend.disabled = false; msgs.pop(); draw(); return; }
+      if (r.error) { waiting = false; el.slcSend.disabled = false; msgs.pop(); err = "Your message was not sent (" + (r.error.message || "unknown") + ")."; draw(); return; }
       var ai = (!chat || chat.status === "ai") ? sb.functions.invoke("support-ai") : Promise.resolve({});
       return ai.then(function (res) {
         if (res && res.error) return sb.rpc("support_request_human");   /* AI unavailable: hand to the team */

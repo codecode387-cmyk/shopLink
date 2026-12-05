@@ -3,108 +3,101 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
 <title>Log in – ShopLink NG</title>
-<meta name="description" content="Log in to your ShopLink NG store dashboard.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css">
-<script src="nav.js" defer></script>
-<script src="track.js" defer></script>
-<script src="live.js" defer></script>
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+body{font:400 15px/1.5 "DM Sans",system-ui,sans-serif;color:#14231b;background:#f4f6f5;min-height:100vh;display:flex;flex-direction:column}
+.top{background:#145c38;color:#fff;padding:calc(.9rem + env(safe-area-inset-top,0px)) 1rem .9rem}
+.top a{font:800 1.2rem "Bricolage Grotesque",sans-serif;color:#fff;text-decoration:none}
+main{flex:1;display:grid;place-items:start center;padding:1.2rem 1rem calc(2rem + env(safe-area-inset-bottom,0px))}
+.card{width:min(420px,100%);background:#fff;border:1px solid #dfe6e1;border-radius:16px;padding:1.4rem}
+h1{font:800 1.5rem "Bricolage Grotesque",sans-serif;margin-bottom:.3rem}
+.sub{color:#5b6b78;margin-bottom:1.1rem}
+label{display:block;font-weight:700;font-size:.9rem;margin-bottom:.9rem}
+input{display:block;width:100%;min-height:48px;margin-top:.35rem;padding:0 .85rem;border:1.5px solid #dfe6e1;border-radius:10px;font:inherit;font-size:16px;color:#14231b;background:#fff}
+input:focus{outline:3px solid #bfe6cf;border-color:#1b7a4b}
+.pw{position:relative}.pw input{padding-right:4.2rem}
+.pw button{position:absolute;right:.35rem;bottom:.35rem;height:38px;padding:0 .7rem;border:0;border-radius:8px;background:#f1f4f2;font:700 .8rem "DM Sans",sans-serif;color:#145c38;cursor:pointer}
+.btn{width:100%;min-height:50px;border:0;border-radius:10px;background:#1b7a4b;color:#fff;font:700 1rem "DM Sans",sans-serif;cursor:pointer}
+.btn:disabled{opacity:.6}
+.link{background:none;border:0;padding:.5rem 0;color:#1b7a4b;font:700 .9rem "DM Sans",sans-serif;cursor:pointer;text-decoration:underline}
+.row{display:flex;justify-content:space-between;align-items:center;margin-top:.7rem;flex-wrap:wrap;gap:.3rem}
+.msg{min-height:1.3em;margin:0 0 .8rem;font-size:.9rem;color:#b3261e}.msg.ok{color:#0f5a32}
+.foot{text-align:center;margin-top:1rem;color:#5b6b78}.foot a{color:#1b7a4b;font-weight:700}
+</style>
 </head>
 <body>
-<header>
-  <div class="wrap nav">
-    <a class="logo" href="index.html" aria-label="ShopLink NG home">
-      <i aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#06210f" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></i>
-      ShopLink <small>NG</small>
-    </a>
-    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="menu" aria-label="Open menu"><span></span></button>
-    <nav class="links" id="menu" aria-label="Main">
-      <a href="how-it-works.html">How it works</a>
-      <a href="why-shoplink.html">Why ShopLink</a>
-      <a href="mega.html">Mega Store</a>
-      <a href="login.html" aria-current="page">Log in</a>
-      <a class="btn btn-main btn-sm" href="signup.html">Create your store</a>
-    </nav>
-  </div>
-</header>
+<div class="top"><a href="/">ShopLink NG</a></div>
 <main>
-<section class="page-hero"><div class="wrap">
-  <h1>Welcome back</h1>
-  <p class="lead">Log in to manage your store and products.</p>
-</div></section>
-<section style="padding-top:1rem"><div class="wrap" style="max-width:520px">
-  <form class="card" id="f" novalidate>
-    <label class="field">Email<input id="email" type="email" autocomplete="email" placeholder="you@gmail.com"></label>
-    <label class="field">Password<input id="pw" type="password" autocomplete="current-password" placeholder="Your password"></label>
-    <label class="check"><input type="checkbox" id="show"> <span>Show password</span></label>
-    <p class="msg" id="msg" role="alert"></p>
-    <button class="btn btn-main" id="go" type="submit" style="width:100%;margin-top:.8rem">Log in</button>
-    <p class="alt-link">New here? <a href="signup.html">Create your store</a></p>
+  <!-- log in -->
+  <form class="card" id="lf" novalidate>
+    <h1>Log in</h1><p class="sub">Welcome back. Log in to manage your store.</p>
+    <label>Email<input id="em" type="email" autocomplete="email" inputmode="email" autocapitalize="none"></label>
+    <label class="pw">Password<input id="pw" type="password" autocomplete="current-password"><button type="button" id="eye" aria-label="Show password">Show</button></label>
+    <p class="msg" id="lm" role="alert"></p>
+    <button class="btn" id="lgo" type="submit">Log in</button>
+    <div class="row"><button class="link" type="button" id="toForgot">Forgot password?</button><a class="link" href="signup.html" style="text-decoration:none">Create an account</a></div>
   </form>
-</div></section>
+
+  <!-- forgot password -->
+  <form class="card" id="ff" novalidate hidden>
+    <h1>Reset your password</h1><p class="sub">Enter the email you registered with. We will send you a link to choose a new password.</p>
+    <label>Email<input id="fem" type="email" autocomplete="email" inputmode="email" autocapitalize="none"></label>
+    <p class="msg" id="fm" role="alert"></p>
+    <button class="btn" id="fgo" type="submit">Send reset link</button>
+    <div class="row"><button class="link" type="button" id="toLogin">Back to log in</button></div>
+  </form>
 </main>
-<footer>
-  <div class="wrap">
-    <span>© <span id="yr">2026</span> ShopLink NG. Made in Nigeria.</span>
-    <nav aria-label="Footer"><a href="about.html">About</a><a href="terms.html">Terms</a><a href="privacy.html">Privacy</a><a href="contact.html">Contact</a></nav>
-  </div>
-</footer>
-<script>document.getElementById("yr").textContent = new Date().getFullYear();</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3"></script>
 <script>
 (function () {
-  var sb = window.supabase ? window.supabase.createClient("https://grrotfpoalxvkkrkgzpg.supabase.co", "sb_publishable_rHcD1gDpdwT5jT1CscnGGA_2rV8baSw") : null;
+  var sb = window.supabase.createClient("https://grrotfpoalxvkkrkgzpg.supabase.co", "sb_publishable_rHcD1gDpdwT5jT1CscnGGA_2rV8baSw");
   var $ = function (id) { return document.getElementById(id); };
-  var wantsAdmin = /[?&]admin(=|&|$)/.test(location.search);
+  var okEmail = function (v) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v); };
+  function say(id, t, ok) { var m = $(id); m.textContent = t; m.className = "msg" + (ok ? " ok" : ""); }
 
-  function fail(t, id) { $("msg").textContent = t; if (id) $(id).focus(); return false; }
-  function busy(b) { $("go").disabled = b; $("go").textContent = b ? "Logging in…" : "Log in"; }
-
-  // Is the signed-in user an admin? Uses is_admin(), falls back to admin_stats.
-  function checkAdmin() {
-    return sb.rpc("is_admin").then(function (r) {
-      if (!r.error) return r.data === true;
-      return sb.rpc("admin_stats").then(function (s) { return !s.error; });
-    }).catch(function () { return false; });
+  // Admins go to the admin page, everyone else to the dashboard
+  function go() {
+    sb.rpc("admin_stats").then(function (r) { location.href = r.error ? "dashboard.html" : "admin.html"; }, function () { location.href = "dashboard.html"; });
   }
+  sb.auth.getSession().then(function (r) { if (r.data.session) go(); });
 
-  // Admins land on the admin page, vendors on their dashboard
-  function route() {
-    return checkAdmin().then(function (isAdmin) {
-      if (isAdmin) { location.href = "admin.html"; return; }
-      if (wantsAdmin) {
-        $("msg").textContent = "This account is not an admin. Taking you to your dashboard…";
-        setTimeout(function () { location.href = "dashboard.html"; }, 1800);
-        return;
+  $("eye").onclick = function () { var p = $("pw"), s = p.type === "password"; p.type = s ? "text" : "password"; this.textContent = s ? "Hide" : "Show"; };
+  $("toForgot").onclick = function () { $("fem").value = $("em").value; $("lf").hidden = true; $("ff").hidden = false; say("fm", ""); $("fem").focus(); };
+  $("toLogin").onclick = function () { $("ff").hidden = true; $("lf").hidden = false; };
+
+  $("lf").addEventListener("submit", function (e) {
+    e.preventDefault(); say("lm", "");
+    var em = $("em").value.trim().toLowerCase(), pw = $("pw").value;
+    if (!okEmail(em)) return say("lm", "Enter a valid email address.");
+    if (!pw) return say("lm", "Enter your password.");
+    $("lgo").disabled = true; $("lgo").textContent = "Logging in…";
+    sb.auth.signInWithPassword({ email: em, password: pw }).then(function (r) {
+      $("lgo").disabled = false; $("lgo").textContent = "Log in";
+      if (r.error) {
+        var m = (r.error.message || "").toLowerCase();
+        return say("lm", m.indexOf("confirm") > -1 ? "Please confirm your email first. Check your inbox for the link." : "Wrong email or password. If you forgot it, tap Forgot password.");
       }
-      location.href = "dashboard.html";
+      go();
     });
-  }
+  });
 
-  if (sb) sb.auth.getSession().then(function (r) { if (r.data && r.data.session) route(); });
-
-  $("show").addEventListener("change", function () { $("pw").type = this.checked ? "text" : "password"; });
-
-  $("f").addEventListener("submit", function (e) {
-    e.preventDefault(); $("msg").textContent = "";
-    var email = $("email").value.trim(), pw = $("pw").value;
-    if (!/^\S+@\S+\.\S+$/.test(email)) return fail("Enter a valid email address.", "email");
-    if (!pw) return fail("Enter your password.", "pw");
-    if (!sb) return fail("Could not load the login service. Check your internet connection and refresh the page.");
-    busy(true);
-    sb.auth.signInWithPassword({ email: email, password: pw })
-      .then(function (r) {
-        if (r.error) {
-          busy(false);
-          var m = (r.error.message || "").toLowerCase();
-          return fail(m.indexOf("invalid") > -1 ? "Wrong email or password. Try again." : m.indexOf("rate") > -1 ? "Too many attempts. Please wait a minute and try again." : "Could not log in. Please try again.");
-        }
-        return route();
-      })
-      .catch(function () { busy(false); fail("Network problem. Check your connection and try again."); });
+  $("ff").addEventListener("submit", function (e) {
+    e.preventDefault(); say("fm", "");
+    var em = $("fem").value.trim().toLowerCase();
+    if (!okEmail(em)) return say("fm", "Enter a valid email address.");
+    $("fgo").disabled = true; $("fgo").textContent = "Sending…";
+    sb.auth.resetPasswordForEmail(em, { redirectTo: location.origin + "/reset-password.html" }).then(function (r) {
+      $("fgo").disabled = false; $("fgo").textContent = "Send reset link";
+      if (r.error && /rate|seconds|too many/i.test(r.error.message || "")) return say("fm", "Please wait a minute before asking again.");
+      // Same message whether or not the email exists, so nobody can check who has an account
+      say("fm", "If " + em + " has an account, a reset link is on its way. Check your inbox and spam folder.", true);
+    });
   });
 })();
 </script>

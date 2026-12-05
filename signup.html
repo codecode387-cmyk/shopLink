@@ -16,6 +16,8 @@
 </style>
 <script src="menu.js" defer></script>
 <script src="currency.js"></script>
+<script src="track.js" defer></script>
+<script src="live.js" defer></script>
 </head>
 <body>
 <header>
@@ -83,7 +85,7 @@
 (function () {
   var URL_ = "https://grrotfpoalxvkkrkgzpg.supabase.co", KEY = "sb_publishable_rHcD1gDpdwT5jT1CscnGGA_2rV8baSw";
   var SITE = "shoplinkng.shop/";
-  var RESERVED = ["about", "terms", "privacy", "contact", "signup", "login", "logout", "dashboard", "admin", "api", "how-it-works", "why-shoplink", "index", "styles", "menu", "settings", "store", "stores", "shop", "help", "support", "www", "app", "mega", "currency", "nav", "live"];
+  var RESERVED = ["about", "terms", "privacy", "contact", "signup", "login", "logout", "dashboard", "admin", "api", "how-it-works", "why-shoplink", "index", "styles", "menu", "settings", "store", "stores", "shop", "help", "support", "www", "app", "mega", "currency", "nav", "live", "track"];
   var $ = function (id) { return document.getElementById(id); };
   var sb = window.supabase ? window.supabase.createClient(URL_, KEY) : null;
   var slugTouched = false, slugBad = false, timer;
@@ -105,8 +107,8 @@
   function showCountry() {
     var c = current();
     $("dial").textContent = "+" + c.dial;
-    var line = "30 days free, then " + SL.money(c.price, c.cur) + " a month";
-    if (c.code !== "NG" && c.cur !== "USD") line += " (about $2)";
+    var line = "30 days free, then " + SL.money(c.price, c.planCur) + " a month";
+    if (c.code !== "NG" && c.planCur !== "USD") line += " (about $2)";
     $("planLine").textContent = line;
   }
   showCountry();
@@ -114,11 +116,15 @@
 
   // Use the prices stored in the plan_prices table, so you can change them without editing this file
   if (sb) {
-    sb.from("plan_prices").select("country,currency,monthly_price").then(function (r) {
+    sb.from("plan_prices").select("country,currency,plan_currency,monthly_price").then(function (r) {
       if (r.error || !r.data) return;
       r.data.forEach(function (row) {
         var c = byCode(row.country);
-        if (c.code === row.country) { c.cur = row.currency; c.price = Number(row.monthly_price); }
+        if (c.code === row.country) {
+          c.cur = row.currency;
+          c.planCur = row.plan_currency || row.currency;
+          c.price = Number(row.monthly_price);
+        }
       });
       showCountry();
     });

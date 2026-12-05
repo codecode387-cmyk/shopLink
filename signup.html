@@ -4,17 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Create your free store – ShopLink NG</title>
-<meta name="description" content="Open a ShopLink NG store in two minutes and receive orders on WhatsApp.">
+<meta name="description" content="Open a ShopLink NG store in two minutes and receive orders on WhatsApp. Works in Nigeria, Ghana, Kenya, South Africa and more.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 <style>
 /* Country dropdown, styled to match the text inputs. If your styles.css already styles ".field select", you can delete this block. */
-.field select{width:100%;min-height:48px;padding:0 .8rem;font:inherit;color:inherit;background:#fff;border:1.5px solid #e5e9ee;border-radius:12px;-webkit-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right .8rem center;background-size:18px;padding-right:2.4rem}
+.field select{width:100%;min-height:48px;padding:0 2.4rem 0 .8rem;font:inherit;color:inherit;background:#fff;border:1.5px solid #e5e9ee;border-radius:12px;-webkit-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right .8rem center;background-size:18px}
 .field select:focus{outline:0;border-color:#1b7a4b}
 </style>
 <script src="menu.js" defer></script>
+<script src="currency.js"></script>
 </head>
 <body>
 <header>
@@ -27,6 +28,7 @@
     <nav class="links" id="menu" aria-label="Main">
       <a href="how-it-works.html">How it works</a>
       <a href="why-shoplink.html">Why ShopLink</a>
+      <a href="mega.html">Mega Store</a>
       <a href="login.html">Log in</a>
       <a class="btn btn-main btn-sm" href="signup.html" aria-current="page">Create your store</a>
     </nav>
@@ -41,7 +43,7 @@
   <form class="card" id="f" novalidate>
     <label class="field">Store name<input id="store" autocomplete="organization" maxlength="50" placeholder="Mama Ngozi Bags"></label>
     <label class="field">Store link
-      <span class="slug"><span class="pre">shoplink.ng/</span><input id="slug" maxlength="30" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="mama-ngozi"></span>
+      <span class="slug"><span class="pre">shoplinkng.shop/</span><input id="slug" maxlength="30" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="mama-ngozi"></span>
       <small class="hint" id="slugHint" aria-live="polite"></small>
     </label>
     <label class="field">Country<select id="country" autocomplete="country"></select></label>
@@ -62,9 +64,9 @@
     <h2>What you get</h2>
     <ul>
       <li>Your own dashboard to manage your store</li>
-      <li>Add products with photos and prices</li>
+      <li>Add products with photos and prices in your own currency</li>
       <li>Every order sent to your WhatsApp</li>
-      <li>30 days free, then ₦1,000 a month</li>
+      <li id="planLine">30 days free, then ₦1,000 a month</li>
     </ul>
   </aside>
 </div></section>
@@ -80,26 +82,15 @@
 <script>
 (function () {
   var URL_ = "https://grrotfpoalxvkkrkgzpg.supabase.co", KEY = "sb_publishable_rHcD1gDpdwT5jT1CscnGGA_2rV8baSw";
-  var RESERVED = ["about", "terms", "privacy", "contact", "signup", "login", "logout", "dashboard", "admin", "api", "how-it-works", "why-shoplink", "index", "styles", "menu", "settings", "store", "stores", "shop", "help", "support", "www", "app"];
+  var SITE = "shoplinkng.shop/";
+  var RESERVED = ["about", "terms", "privacy", "contact", "signup", "login", "logout", "dashboard", "admin", "api", "how-it-works", "why-shoplink", "index", "styles", "menu", "settings", "store", "stores", "shop", "help", "support", "www", "app", "mega", "currency", "nav", "live"];
   var $ = function (id) { return document.getElementById(id); };
   var sb = window.supabase ? window.supabase.createClient(URL_, KEY) : null;
   var slugTouched = false, slugBad = false, timer;
 
-  /* ---------- Countries: [ISO code, name, dial code, currency] ---------- */
-  var COUNTRIES = [
-    ["NG", "Nigeria", "234", "NGN"], ["GH", "Ghana", "233", "GHS"], ["KE", "Kenya", "254", "KES"],
-    ["ZA", "South Africa", "27", "ZAR"], ["UG", "Uganda", "256", "UGX"], ["TZ", "Tanzania", "255", "TZS"],
-    ["RW", "Rwanda", "250", "RWF"], ["ET", "Ethiopia", "251", "ETB"], ["ZM", "Zambia", "260", "ZMW"],
-    ["ZW", "Zimbabwe", "263", "USD"], ["CM", "Cameroon", "237", "XAF"], ["SN", "Senegal", "221", "XOF"],
-    ["CI", "Côte d’Ivoire", "225", "XOF"], ["EG", "Egypt", "20", "EGP"], ["MA", "Morocco", "212", "MAD"],
-    ["GB", "United Kingdom", "44", "GBP"], ["US", "United States", "1", "USD"], ["CA", "Canada", "1", "CAD"],
-    ["IN", "India", "91", "INR"], ["AE", "United Arab Emirates", "971", "AED"], ["BR", "Brazil", "55", "BRL"]
-  ].map(function (c) { return { code: c[0], name: c[1], dial: c[2], cur: c[3] }; });
-
-  function byCode(code) {
-    for (var i = 0; i < COUNTRIES.length; i++) if (COUNTRIES[i].code === code) return COUNTRIES[i];
-    return COUNTRIES[0];
-  }
+  /* ---------- Countries (from currency.js). Live plan prices come from Supabase when available ---------- */
+  var COUNTRIES = SL.COUNTRIES;
+  function byCode(code) { return SL.country(code); }
   function current() { return byCode($("country").value); }
 
   $("country").innerHTML = COUNTRIES.map(function (c) {
@@ -110,9 +101,28 @@
     var region = (navigator.language || "").split("-")[1];
     if (region) $("country").value = byCode(region.toUpperCase()).code;
   } catch (e) {}
-  function showDial() { $("dial").textContent = "+" + current().dial; }
-  showDial();
-  $("country").addEventListener("change", showDial);
+
+  function showCountry() {
+    var c = current();
+    $("dial").textContent = "+" + c.dial;
+    var line = "30 days free, then " + SL.money(c.price, c.cur) + " a month";
+    if (c.code !== "NG" && c.cur !== "USD") line += " (about $2)";
+    $("planLine").textContent = line;
+  }
+  showCountry();
+  $("country").addEventListener("change", showCountry);
+
+  // Use the prices stored in the plan_prices table, so you can change them without editing this file
+  if (sb) {
+    sb.from("plan_prices").select("country,currency,monthly_price").then(function (r) {
+      if (r.error || !r.data) return;
+      r.data.forEach(function (row) {
+        var c = byCode(row.country);
+        if (c.code === row.country) { c.cur = row.currency; c.price = Number(row.monthly_price); }
+      });
+      showCountry();
+    });
+  }
 
   /* ---------- Helpers ---------- */
   function slugify(s) {
@@ -154,7 +164,7 @@
         if ($("slug").value !== s) return;
         if (r.error) { hint(""); return; }
         if (r.data && r.data.length) { slugBad = true; hint("That link is taken. Try another.", "bad"); }
-        else hint("shoplink.ng/" + s + " is available", "ok");
+        else hint(SITE + s + " is available", "ok");
       });
     }, 400);
   }
@@ -178,6 +188,8 @@
     return e.message || "Something went wrong. Please try again.";
   }
 
+  function toDashboard() { location.href = "dashboard.html"; }
+
   $("f").addEventListener("submit", function (e) {
     e.preventDefault(); $("msg").textContent = "";
     var c = current();
@@ -199,7 +211,9 @@
       .then(function (r) {
         if (r.error) { busy(false); return fail(friendly(r.error)); }
         if (!r.data.session) { busy(false); return fail("Account created, but email confirmation is still on in Supabase. Turn it off under Authentication settings, then log in."); }
-        location.href = "dashboard.html";
+        // Saves the vendor's country, currency and plan price on their store (see shoplink-multicountry.sql).
+        // If it fails the vendor still gets in; they keep the Nigeria defaults until it is fixed.
+        return sb.rpc("finish_signup").then(toDashboard, toDashboard);
       })
       .catch(function () { busy(false); fail("Network problem. Check your connection and try again."); });
   });

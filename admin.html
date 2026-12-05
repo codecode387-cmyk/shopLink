@@ -33,6 +33,11 @@
 .bt{background:#fff7e0;color:#7a5a00}
 .bt.top{background:#fdeccf;color:#8a4b00}
 .bt.trusted{background:#e8f6ee;color:#0f5a32}
+/* data problems and tracking check */
+.diag{border:1.5px solid #f3c4c4;background:#fff5f5}
+.diag h2{color:#a02020}
+.diag li{margin:.25rem 0;overflow-wrap:anywhere;font-size:.92rem}
+.trk-row{display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap}
 </style>
 </head>
 <body class="app">
@@ -56,6 +61,11 @@
     <p class="msg" id="msg" role="alert"></p>
 
     <section class="view on" id="v-overview">
+      <div class="card diag" id="diag" hidden>
+        <h2>Some data could not load</h2>
+        <p class="sub">This is the exact error from the database for each part that failed. Send it to your developer or to Claude and it can be fixed.</p>
+        <ul id="diagList" style="margin:.6rem 0 0 1.1rem"></ul>
+      </div>
       <div class="grid four" id="k1"></div>
       <div class="grid four" id="k2"></div>
       <div class="card">
@@ -63,6 +73,12 @@
         <div class="bars2" id="bars" aria-label="Visitors per day"></div>
         <div class="axis"><span>30 days ago</span><span>Today</span></div>
         <div class="legend"><span>Store visits</span><span>Site visits</span></div>
+      </div>
+      <div class="card">
+        <div class="trk-row">
+          <div><h2>Tracking check</h2><p class="sub" id="trkText">Checking…</p></div>
+          <button class="btn o sm" id="aRefresh" type="button">Refresh data</button>
+        </div>
       </div>
       <div class="card"><h2>Most visited stores</h2><p class="sub">Last 30 days</p>
         <div class="tw"><table><thead><tr><th>Store</th><th>Visits</th></tr></thead><tbody id="top"></tbody></table></div>
@@ -173,6 +189,26 @@
   function say(id, t, ok) { var m = $(id); m.textContent = t; m.className = "msg" + (ok ? " ok" : ""); }
   function kpi(label, v) { return '<div class="stat"><span>' + label + "</span><b>" + v + "</b></div>"; }
 
+  /* ---------- error reporting: every database call that fails shows its exact error in the red box ---------- */
+  var problems = {};
+  function drawProblems() {
+    var keys = Object.keys(problems);
+    $("diag").hidden = !keys.length;
+    $("diagList").innerHTML = keys.map(function (k) { return "<li><b>" + esc(k) + "</b>: " + esc(problems[k]) + "</li>"; }).join("");
+  }
+  function problem(name, err) {
+    problems[name] = (err && (err.message || err.details || err.hint || err.code)) || String(err || "unknown error");
+    drawProblems();
+  }
+  function clearProblem(name) { if (problems[name]) { delete problems[name]; drawProblems(); } }
+  // Calls a database function. Never throws: always gives back { data, error }.
+  function call(name, args) {
+    return sb.rpc(name, args || {}).then(function (r) {
+      if (r.error) problem(name, r.error); else clearProblem(name);
+      return r;
+    }, function (e) { problem(name, e); return { data: null, error: e }; });
+  }
+
   function show(v) {
     document.querySelectorAll(".view").forEach(function (s) { s.classList.toggle("on", s.id === "v-" + v); });
     document.querySelectorAll(".side button").forEach(function (b) { b.classList.toggle("on", b.dataset.v === v); });
@@ -181,24 +217,49 @@
   document.querySelectorAll(".side button").forEach(function (b) { b.onclick = function () { show(b.dataset.v); }; });
   $("out").onclick = function (e) { e.preventDefault(); sb.auth.signOut().then(function () { location.href = "login.html"; }); };
 
+  // Resolves to false only when the user is not an admin (and is being sent away). Otherwise true, even if some data failed.
   function loadStats() {
-    return sb.rpc("admin_stats").then(function (r) {
+    return call("admin_stats").then(function (r) {
       if (r.error) {
         if ((r.error.message || "").indexOf("not allowed") > -1) { location.href = "dashboard.html"; return false; }
-        say("msg", "Admin data could not load: " + (r.error.message || "unknown error") + ". Run setup.sql, setup-2.sql, setup-3.sql and setup-4.sql in order."); return false;
+        $("k1").innerHTML = kpi("Total users", "–") + kpi("Stores open", "–") + kpi("Stores closed", "–") + kpi("Revenue", "–");
+        $("k2").innerHTML = "";
+        return true;
       }
-      var d = r.data;
+      var d = r.data || {};
       $("k1").innerHTML = kpi("Total users", num(d.total)) + kpi("Stores open", num(d.active)) + kpi("Stores closed", num(d.closed)) + kpi("Revenue", "₦" + num(d.revenue));
       $("k2").innerHTML = kpi("Visitors today", num(d.visits_today)) + kpi("Store visits, 30 days", num(d.store_30)) + kpi("Site visits, 30 days", num(d.site_30)) + kpi("New users this month", num(d.new_month)) + kpi("Stores live", num(d.live)) + kpi("Products listed", num(d.products));
       return true;
     });
   }
   function loadVisits() {
-    sb.rpc("admin_visits").then(function (r) {
+    return call("admin_visits").then(function (r) {
+      if (r.error) {
+        $("bars").innerHTML = "";
+        $("trkText").textContent = "The visit report could not be read. See the red box at the top for the exact error.";
+        return;
+      }
       var rows = r.data || [], max = Math.max.apply(null, rows.map(function (x) { return Math.max(Number(x.store_visits), Number(x.site_visits)); }).concat(1));
       $("bars").innerHTML = rows.map(function (x) {
         return '<div title="' + x.day + " · store " + x.store_visits + " · site " + x.site_visits + '"><i class="a" style="height:' + Number(x.store_visits) / max * 100 + '%"></i><i class="b" style="height:' + Number(x.site_visits) / max * 100 + '%"></i></div>';
       }).join("");
+
+      // Tracking check: is anything actually being recorded?
+      var tS = 0, tT = 0, lS = "", lT = "";
+      rows.forEach(function (x) {
+        var s = Number(x.site_visits), t = Number(x.store_visits);
+        tS += s; tT += t;
+        if (s > 0) lS = x.day;
+        if (t > 0) lT = x.day;
+      });
+      var parts = [];
+      if (!rows.length) parts.push("The visit report returned no days at all. The admin_visits function may be missing or empty.");
+      parts.push("Site visits, last 30 days: " + num(tS) + (lS ? " (latest " + day(lS) + ")" : "") + ".");
+      parts.push("Store visits, last 30 days: " + num(tT) + (lT ? " (latest " + day(lT) + ")" : "") + ".");
+      if (!tS) parts.push("No site visits are being recorded. Check that track.js is on your public pages (home, about, signup, login, Mega Store). Then open the home page in a private window and press Refresh data.");
+      if (!tT) parts.push("No store visits are being recorded. Store visits come from the public store page. Open one store link in a private window and press Refresh data. If it stays at 0, the store page is not recording visits.");
+      if (tS && tT) parts.push("Tracking is working.");
+      $("trkText").textContent = parts.join(" ");
     });
   }
   var segNow = "active", SEGS = { active: "Active", closed: "Closed", off: "Permanently disabled" };
@@ -229,8 +290,8 @@
   $("seg").addEventListener("click", function (e) { var b = e.target.closest("button[data-s]"); if (!b) return; segNow = b.dataset.s; drawUsers(); });
   $("q").addEventListener("input", drawUsers);
   function loadUsers() {
-    Promise.all([sb.rpc("admin_users"), sb.rpc("admin_disabled_slugs")]).then(function (res) {
-      if (res[0].error) return say("msg", "Could not load users.");
+    return Promise.all([call("admin_users"), call("admin_disabled_slugs")]).then(function (res) {
+      if (res[0].error) { $("rows").innerHTML = '<tr><td colspan="9" class="sub" style="padding:1.4rem">Could not load users. See the red box on the Overview page for the exact error.</td></tr>'; return; }
       users = res[0].data || [];
       var off = {}; (res[1].data || []).forEach(function (sl) { off[sl] = 1; });
       users.forEach(function (u) { u.disabled = !!off[u.slug]; });
@@ -241,7 +302,7 @@
   /* ---------- seller badges: Top Seller / Trusted Seller ---------- */
   var badges = {}, BLABEL = { top: "Top Seller", trusted: "Trusted Seller" };
   function loadBadges() {
-    sb.rpc("public_badges").then(function (r) {
+    return call("public_badges").then(function (r) {
       badges = {}; (r.data || []).forEach(function (b) { badges[b.slug] = b.badge_type; });
       drawBadges();
     });
@@ -277,7 +338,7 @@
   /* ---------- top products ---------- */
   var tTimer;
   function loadTop(onlyTop) {
-    sb.rpc("admin_products", { p_q: $("tq").value.trim(), p_only_top: !!onlyTop }).then(function (r) {
+    return call("admin_products", { p_q: $("tq").value.trim(), p_only_top: !!onlyTop }).then(function (r) {
       if (r.error) { $("trows").innerHTML = '<tr><td colspan="5" class="sub" style="padding:1.4rem">Could not load products. Run setup-11.sql in Supabase, then refresh.</td></tr>'; return; }
       var rows = r.data || [];
       $("trows").innerHTML = rows.map(function (p) {
@@ -371,7 +432,7 @@
   /* payments list */
   function naira(n) { return "₦" + Number(n || 0).toLocaleString("en-NG"); }
   function loadPayments() {
-    sb.rpc("admin_payments").then(function (r) {
+    return call("admin_payments").then(function (r) {
       if (r.error) {
         $("prows").innerHTML = '<tr><td colspan="6" class="sub" style="padding:1.4rem">Could not load payments. Run setup-7.sql in Supabase, then refresh.</td></tr>';
         return;
@@ -396,8 +457,8 @@
 
   /* verification requests */
   function loadVerify() {
-    sb.rpc("admin_verifications").then(function (r) {
-      if (r.error) return say("msg", "Could not load verification requests. Run setup-4.sql.");
+    return call("admin_verifications").then(function (r) {
+      if (r.error) return;
       var rows = r.data || [], pending = rows.filter(function (v) { return v.verify_status === "pending"; }).length;
       $("vb").textContent = pending; $("vb").hidden = !pending;
       $("vrows").innerHTML = rows.map(function (v) {
@@ -421,7 +482,7 @@
 
   /* upgrade requests */
   function loadUpgrades() {
-    sb.rpc("admin_upgrades").then(function (r) {
+    return call("admin_upgrades").then(function (r) {
       if (r.error) { $("urows").innerHTML = '<tr><td colspan="6" class="sub" style="padding:1.4rem">Could not load upgrade requests. Run setup-10.sql in Supabase, then refresh.</td></tr>'; return; }
       var rows = r.data || [], pending = rows.filter(function (v) { return v.upgrade_status === "pending"; }).length;
       $("ub").textContent = pending; $("ub").hidden = !pending;
@@ -445,7 +506,8 @@
   });
 
   function loadNews() {
-    sb.from("announcements").select("*").order("created_at", { ascending: false }).then(function (r) {
+    return sb.from("announcements").select("*").order("created_at", { ascending: false }).then(function (r) {
+      if (r.error) problem("announcements", r.error); else clearProblem("announcements");
       var box = $("nlist"); box.innerHTML = "";
       (r.data || []).forEach(function (a) {
         var el = document.createElement("div"); el.className = "note";
@@ -466,11 +528,17 @@
     });
   });
 
+  $("aRefresh").onclick = function () {
+    $("trkText").textContent = "Checking…";
+    loadStats(); loadVisits(); loadUsers();
+  };
+
   sb.auth.getSession().then(function (r) {
     if (!r.data.session) { location.href = "login.html"; return; }
-    loadStats().then(function (ok) {
-      if (!ok) return;
+    loadStats().then(function (go) {
+      if (!go) return;   // not an admin, being sent to the dashboard
       $("stamp").textContent = new Date().toLocaleDateString("en-NG", { weekday: "long", day: "numeric", month: "long" });
+      // Each part loads on its own, so one broken function no longer blocks the rest of the page
       loadVisits(); loadUsers(); loadBadges(); loadTop(false); loadPayments(); loadVerify(); loadUpgrades(); loadNews();
     });
   });

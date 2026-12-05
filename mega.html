@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en-NG">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>ShopLink Mega Store – Shop from sellers across Nigeria</title>
-<meta name="description" content="Browse products from sellers across Nigeria in one place and order straight on WhatsApp. ShopLink Mega Store by ShopLink NG.">
+<title>ShopLink Mega Store – Shop from independent sellers</title>
+<meta name="description" content="Browse products from independent sellers in one place and order straight on WhatsApp. ShopLink Mega Store by ShopLink NG.">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta name="theme-color" content="#1b7a4b">
 <link rel="canonical" href="https://shoplinkng.shop/mega">
@@ -14,13 +14,14 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ShopLink NG">
 <meta property="og:title" content="ShopLink Mega Store">
-<meta property="og:description" content="Browse products from sellers across Nigeria and order straight on WhatsApp.">
+<meta property="og:description" content="Browse products from independent sellers and order straight on WhatsApp.">
 <meta property="og:image" content="https://shoplinkng.shop/og-image.jpg">
 <meta property="og:url" content="https://shoplinkng.shop/mega">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="currency.js"></script>
 <style>
 *{box-sizing:border-box;margin:0}
 [hidden]{display:none!important}
@@ -144,7 +145,7 @@ body.loading{overflow:hidden}
 <header class="hero">
   <div class="w">
     <div class="nav"><a class="logo" href="/">ShopLink <em>Mega Store</em></a><a class="sell" href="/">Sell on ShopLink NG</a></div>
-    <h1>Shop from sellers across Nigeria</h1>
+    <h1>Shop from independent sellers</h1>
     <p>Browse products from many stores in one place. Tap a product, pick what you want and send your order straight to the seller on WhatsApp.</p>
   </div>
 </header>
@@ -174,11 +175,12 @@ body.loading{overflow:hidden}
   var URL_ = "https://grrotfpoalxvkkrkgzpg.supabase.co", KEY = "sb_publishable_rHcD1gDpdwT5jT1CscnGGA_2rV8baSw";
   var sb = window.supabase.createClient(URL_, KEY);
   var PAGE = 24, offset = 0, q = "", cat = "", token = 0, failed = false, timer;
-  var topSet = {}, badgeMap = {}, BADGE = { top: "Top Seller", trusted: "Trusted Seller" };
+  var topSet = {}, badgeMap = {}, currencyMap = {}, BADGE = { top: "Top Seller", trusted: "Trusted Seller" };
   var CATS = ["Fashion and clothing", "Food and groceries", "Beauty and skincare", "Electronics and gadgets", "Hair and wigs", "Home appliances", "Cakes and pastries", "Shoes and accessories", "Other"];
   var $ = function (id) { return document.getElementById(id); };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
-  function naira(n) { return "₦" + Number(n).toLocaleString("en-NG"); }
+  // Each product is shown in its own seller's currency. Uses the currency sent with the product, else the seller's store currency, else naira.
+  function priceOf(p) { return SL.money(p.price, p.currency || currencyMap[p.slug] || "NGN"); }
 
   var t0 = Date.now();
   function hideSplash() {
@@ -194,7 +196,7 @@ body.loading{overflow:hidden}
     var img = p.image_url ? '<img alt="' + esc(p.name) + '" loading="lazy" src="' + esc(p.image_url) + '">' : '<span class="ph2">' + esc(String(p.name).charAt(0).toUpperCase()) + "</span>";
     var logo = p.logo_url ? '<img alt="" loading="lazy" src="' + esc(p.logo_url) + '">' : '<span class="sl">' + esc(String(p.store_name).charAt(0).toUpperCase()) + "</span>";
     var bt = p.badge_type || badgeMap[p.slug];
-    return '<a class="mc" data-id="' + esc(p.id) + '" href="' + href + '"><span class="mi">' + (topSet[String(p.id)] ? '<span class="tp">Top product</span>' : "") + img + '</span><span class="mb"><span class="mn">' + esc(p.name) + '</span><span class="mp">' + naira(p.price) + '</span><span class="ms">' + logo + '<span class="nm">' + esc(p.store_name) + "</span>" + (bt && BADGE[bt] ? '<b class="sb ' + bt + '">' + BADGE[bt] + "</b>" : "") + (p.verified ? '<i title="Top &amp; Trusted Seller" aria-label="Top and Trusted Seller">★</i>' : "") + "</span></span></a>";
+    return '<a class="mc" data-id="' + esc(p.id) + '" href="' + href + '"><span class="mi">' + (topSet[String(p.id)] ? '<span class="tp">Top product</span>' : "") + img + '</span><span class="mb"><span class="mn">' + esc(p.name) + '</span><span class="mp">' + esc(priceOf(p)) + '</span><span class="ms">' + logo + '<span class="nm">' + esc(p.store_name) + "</span>" + (bt && BADGE[bt] ? '<b class="sb ' + bt + '">' + BADGE[bt] + "</b>" : "") + (p.verified ? '<i title="Top &amp; Trusted Seller" aria-label="Top and Trusted Seller">★</i>' : "") + "</span></span></a>";
   }
 
   /* count a product view when a shopper taps it (powers Trending and the vendor's "most viewed") */
@@ -214,7 +216,7 @@ body.loading{overflow:hidden}
     load(true);
   });
 
-  /* featured stores + trending products (shown only when not searching or filtering) */
+  /* featured stores (shown only when not searching or filtering) */
   sb.rpc("mega_featured_stores").then(function (r) {
     var rows = (r && r.data) || []; if (!rows.length) return;
     $("feat").innerHTML = rows.map(function (s) {
@@ -222,10 +224,14 @@ body.loading{overflow:hidden}
     }).join("");
     $("featBox").hidden = false;
   }, function () {});
-  sb.rpc("mega_trending", { p_limit: 8 }).then(function (r) {
-    var rows = (r && r.data) || []; if (!rows.length) return;
-    $("tr").innerHTML = rows.map(card).join(""); $("trBox").hidden = false;
-  }, function () {});
+
+  /* trending products: loaded after the currency map so prices show in the right currency */
+  function loadTrending() {
+    sb.rpc("mega_trending", { p_limit: 8 }).then(function (r) {
+      var rows = (r && r.data) || []; if (!rows.length) return;
+      $("tr").innerHTML = rows.map(card).join(""); $("trBox").hidden = false;
+    }, function () {});
+  }
 
   function load(reset) {
     if (reset) { offset = 0; $("g").innerHTML = ""; }
@@ -263,13 +269,14 @@ body.loading{overflow:hidden}
   });
   $("qx").onclick = function () { $("q").value = ""; this.hidden = true; q = ""; load(true); $("q").focus(); };
 
-  /* Top products + seller badges are loaded first so the first cards already show them */
-  Promise.all([sb.rpc("mega_top_products", { p_limit: 12 }), sb.rpc("public_badges")]).then(function (res) {
-    var tops = (res[0] && res[0].data) || [], bs = (res[1] && res[1].data) || [];
+  /* Top products, seller badges and store currencies are loaded first so the first cards already show them */
+  Promise.all([sb.rpc("mega_top_products", { p_limit: 12 }), sb.rpc("public_badges"), sb.rpc("public_store_currencies")]).then(function (res) {
+    var tops = (res[0] && res[0].data) || [], bs = (res[1] && res[1].data) || [], cs = (res[2] && res[2].data) || [];
     bs.forEach(function (b) { badgeMap[b.slug] = b.badge_type; });
+    cs.forEach(function (c) { currencyMap[c.slug] = c.currency; });
     tops.forEach(function (p) { topSet[String(p.id)] = 1; });
     if (tops.length) { $("topRow").innerHTML = tops.map(card).join(""); $("topBox").hidden = false; }
-  }).catch(function () {}).then(function () { load(true); });
+  }).catch(function () {}).then(function () { loadTrending(); load(true); });
 })();
 </script>
 </body>

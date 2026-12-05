@@ -9,6 +9,11 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
+<style>
+/* Country dropdown, styled to match the text inputs. If your styles.css already styles ".field select", you can delete this block. */
+.field select{width:100%;min-height:48px;padding:0 .8rem;font:inherit;color:inherit;background:#fff;border:1.5px solid #e5e9ee;border-radius:12px;-webkit-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right .8rem center;background-size:18px;padding-right:2.4rem}
+.field select:focus{outline:0;border-color:#1b7a4b}
+</style>
 <script src="menu.js" defer></script>
 </head>
 <body>
@@ -39,7 +44,11 @@
       <span class="slug"><span class="pre">shoplink.ng/</span><input id="slug" maxlength="30" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="mama-ngozi"></span>
       <small class="hint" id="slugHint" aria-live="polite"></small>
     </label>
-    <label class="field">WhatsApp number<input id="wa" type="tel" inputmode="tel" autocomplete="tel" placeholder="0903 247 3005"><small class="hint">Your orders will be sent to this number.</small></label>
+    <label class="field">Country<select id="country" autocomplete="country"></select></label>
+    <label class="field">WhatsApp number
+      <span class="slug"><span class="pre" id="dial">+234</span><input id="wa" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="903 247 3005"></span>
+      <small class="hint">Your orders will be sent to this number.</small>
+    </label>
     <label class="field">Email<input id="email" type="email" autocomplete="email" placeholder="you@gmail.com"></label>
     <label class="field">Password<input id="pw" type="password" autocomplete="new-password" placeholder="At least 8 characters"></label>
     <label class="check"><input type="checkbox" id="show"> <span>Show password</span></label>
@@ -53,7 +62,7 @@
     <h2>What you get</h2>
     <ul>
       <li>Your own dashboard to manage your store</li>
-      <li>Add products with photos and prices in naira</li>
+      <li>Add products with photos and prices</li>
       <li>Every order sent to your WhatsApp</li>
       <li>30 days free, then ₦1,000 a month</li>
     </ul>
@@ -76,19 +85,59 @@
   var sb = window.supabase ? window.supabase.createClient(URL_, KEY) : null;
   var slugTouched = false, slugBad = false, timer;
 
+  /* ---------- Countries: [ISO code, name, dial code, currency] ---------- */
+  var COUNTRIES = [
+    ["NG", "Nigeria", "234", "NGN"], ["GH", "Ghana", "233", "GHS"], ["KE", "Kenya", "254", "KES"],
+    ["ZA", "South Africa", "27", "ZAR"], ["UG", "Uganda", "256", "UGX"], ["TZ", "Tanzania", "255", "TZS"],
+    ["RW", "Rwanda", "250", "RWF"], ["ET", "Ethiopia", "251", "ETB"], ["ZM", "Zambia", "260", "ZMW"],
+    ["ZW", "Zimbabwe", "263", "USD"], ["CM", "Cameroon", "237", "XAF"], ["SN", "Senegal", "221", "XOF"],
+    ["CI", "Côte d’Ivoire", "225", "XOF"], ["EG", "Egypt", "20", "EGP"], ["MA", "Morocco", "212", "MAD"],
+    ["GB", "United Kingdom", "44", "GBP"], ["US", "United States", "1", "USD"], ["CA", "Canada", "1", "CAD"],
+    ["IN", "India", "91", "INR"], ["AE", "United Arab Emirates", "971", "AED"], ["BR", "Brazil", "55", "BRL"]
+  ].map(function (c) { return { code: c[0], name: c[1], dial: c[2], cur: c[3] }; });
+
+  function byCode(code) {
+    for (var i = 0; i < COUNTRIES.length; i++) if (COUNTRIES[i].code === code) return COUNTRIES[i];
+    return COUNTRIES[0];
+  }
+  function current() { return byCode($("country").value); }
+
+  $("country").innerHTML = COUNTRIES.map(function (c) {
+    return '<option value="' + c.code + '">' + c.name + "</option>";
+  }).join("");
+  // Preselect from the browser's region (for example en-GH selects Ghana). Falls back to Nigeria.
+  try {
+    var region = (navigator.language || "").split("-")[1];
+    if (region) $("country").value = byCode(region.toUpperCase()).code;
+  } catch (e) {}
+  function showDial() { $("dial").textContent = "+" + current().dial; }
+  showDial();
+  $("country").addEventListener("change", showDial);
+
+  /* ---------- Helpers ---------- */
   function slugify(s) {
     return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/&/g, " and ")
       .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30).replace(/-+$/, "");
   }
   function slugFormat(s) { return s.length >= 3 && s.length <= 30 && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(s); }
-  function normPhone(v) {
-    var d = v.replace(/\D/g, "");
-    if (d.indexOf("234") === 0) return d;
-    if (d.charAt(0) === "0") return "234" + d.slice(1);
-    if (d.length === 10) return "234" + d;
-    return d;
+
+  // Turns whatever the vendor typed into full international digits, for example 233241234567
+  function normPhone(v, c) {
+    var raw = v.trim(), d = raw.replace(/\D/g, "");
+    if (!d) return "";
+    var intl = raw.charAt(0) === "+" || d.indexOf("00") === 0;
+    if (d.indexOf("00") === 0) d = d.slice(2);
+    if (intl) return d;                                                      // typed with + or 00
+    if (d.indexOf(c.dial) === 0 && d.length >= c.dial.length + 8) return d;  // dial code typed without +
+    return c.dial + d.replace(/^0+/, "");                                    // local number, drop the leading 0
   }
-  function phoneOk(p) { return /^234[789][01]\d{8}$/.test(p); }
+  function phoneOk(p, c) {
+    if (p.indexOf(c.dial) !== 0) return false;
+    if (c.code === "NG") return /^234[789][01]\d{8}$/.test(p);              // strict Nigerian format
+    var n = p.length - c.dial.length;
+    return n >= 7 && n <= 12;
+  }
+
   function hint(t, c) { var h = $("slugHint"); h.textContent = t; h.className = "hint " + (c || ""); }
   function fail(t, id) { $("msg").textContent = t; if (id) $(id).focus(); return false; }
   function busy(b) { $("go").disabled = b; $("go").textContent = b ? "Creating your store…" : "Create my store"; }
@@ -131,17 +180,22 @@
 
   $("f").addEventListener("submit", function (e) {
     e.preventDefault(); $("msg").textContent = "";
-    var store = $("store").value.trim(), slug = $("slug").value, wa = normPhone($("wa").value),
+    var c = current();
+    var store = $("store").value.trim(), slug = $("slug").value, wa = normPhone($("wa").value, c),
         email = $("email").value.trim(), pw = $("pw").value;
     if (store.length < 2) return fail("Enter your store name.", "store");
     if (!slugFormat(slug) || RESERVED.indexOf(slug) > -1 || slugBad) return fail("Choose a valid, available store link.", "slug");
-    if (!phoneOk(wa)) return fail("Enter a valid Nigerian WhatsApp number, for example 0903 247 3005.", "wa");
+    if (!phoneOk(wa, c)) return fail("Enter a valid WhatsApp number for " + c.name + ".", "wa");
     if (!/^\S+@\S+\.\S+$/.test(email)) return fail("Enter a valid email address.", "email");
     if (pw.length < 8) return fail("Your password needs at least 8 characters.", "pw");
     if (!$("agree").checked) return fail("Please accept the Terms and Privacy policy to continue.", "agree");
     if (!sb) return fail("Could not load the sign-up service. Check your internet connection and refresh the page.");
     busy(true);
-    sb.auth.signUp({ email: email, password: pw, options: { data: { store_name: store, slug: slug, whatsapp_number: wa } } })
+    sb.auth.signUp({
+      email: email,
+      password: pw,
+      options: { data: { store_name: store, slug: slug, whatsapp_number: wa, country: c.code, currency: c.cur } }
+    })
       .then(function (r) {
         if (r.error) { busy(false); return fail(friendly(r.error)); }
         if (!r.data.session) { busy(false); return fail("Account created, but email confirmation is still on in Supabase. Turn it off under Authentication settings, then log in."); }
